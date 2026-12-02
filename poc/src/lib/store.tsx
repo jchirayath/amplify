@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from "react";
 import { addYears } from "./dates";
+import { clearAllDrafts } from "./drafts";
 import { makeSeed } from "./seed";
 import type { DemoState, Eye, Patient, Prescription, Scan, Settings } from "./types";
 
@@ -80,7 +81,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {
       state,
       signIn: () => dispatch({ type: "signIn" }),
-      signOut: () => dispatch({ type: "signOut" }),
+      signOut: () => { clearAllDrafts(); dispatch({ type: "signOut" }); },
       addPatient(p) {
         const patient = { ...p, id: crypto.randomUUID() };
         dispatch({ type: "addPatient", patient });
@@ -99,7 +100,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return rx;
       },
       updateSettings: (settings) => dispatch({ type: "settings", settings }),
-      reset: () => dispatch({ type: "reset", keepSession: true }),
+      reset: () => { clearAllDrafts(); dispatch({ type: "reset", keepSession: true }); },
       patient: (id) => state.patients.find((p) => p.id === id),
       rx: (id) => state.prescriptions.find((r) => r.id === id),
       history,

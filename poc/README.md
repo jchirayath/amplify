@@ -18,7 +18,6 @@ runs from the `poc/` folder.
 ```bash
 git clone https://github.com/jchirayath/amplify.git
 cd amplify
-git checkout poc/ui-demo     # until this branch is merged
 cd poc
 npm install
 ```

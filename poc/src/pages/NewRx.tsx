@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, ty
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Camera, CheckCircle2, Copy, History, Loader2, ScanLine, Search, Sparkles, Trash2, TriangleAlert, Upload, XCircle } from "lucide-react";
 import { ageFrom, fmtDate } from "../lib/dates";
+import { clearDraft, loadDraft, saveDraft } from "../lib/drafts";
 import { BASES, BASE_LABEL, emptyDraft, eyeToDraft, fmtAxis, fmtPower, validate, type EyeDraft, type FieldKey, type RxDraft } from "../lib/rx";
 import { SAMPLE_PAPER_RX, SAMPLE_PAPER_VALUES } from "../lib/seed";
 import { fullName, initials, useStore } from "../lib/store";
@@ -34,14 +35,26 @@ function RxForm({ p }: { p: Patient }) {
   const toast = useToast();
   const prev = latest(p.id);
 
-  const [draft, setDraft] = useState<RxDraft>(() => ({ ...emptyDraft(), pd: prev ? String(prev.pd) : "" }));
+  const [blank] = useState<RxDraft>(() => ({ ...emptyDraft(), pd: prev ? String(prev.pd) : "" }));
+  const [kept] = useState(() => loadDraft(p.id));
+  const [restored, setRestored] = useState(!!kept);
+  const [draft, setDraft] = useState<RxDraft>(kept?.draft ?? blank);
   const [touched, setTouched] = useState<Set<FieldKey>>(new Set());
   const [showAll, setShowAll] = useState(false);
   const [flash, setFlash] = useState<Set<string>>(new Set());
-  const [scan, setScan] = useState<Scan | null>(null);
+  const [scan, setScan] = useState<Scan | null>(kept?.scan ?? null);
   const [reading, setReading] = useState(false);
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // Keep unsaved work while the user is elsewhere. Skipped during a photo read, so a half-filled grid is never kept.
+  useEffect(() => {
+    if (reading) return;
+    if (scan || JSON.stringify(draft) !== JSON.stringify(blank)) saveDraft(p.id, { draft, scan });
+    else clearDraft(p.id);
+  }, [draft, scan, reading, blank, p.id]);
+
+  const startOver = () => { setDraft(blank); setScan(null); setTouched(new Set()); setShowAll(false); setRestored(false); };
 
   const result = useMemo(() => validate(draft, prev), [draft, prev]);
   const visibleError = (k: FieldKey) => (showAll || touched.has(k) ? result.errors[k] : undefined);
@@ -102,6 +115,7 @@ function RxForm({ p }: { p: Patient }) {
       return;
     }
     const rx = addRx({ patientId: p.id, ...result.value, notes: draft.notes.trim(), scan });
+    clearDraft(p.id);
     toast(`Prescription saved for ${fullName(p)}`);
     navigate(`/rx/${rx.id}`, { replace: true });
   }, [reading, result, addRx, p, draft.notes, scan, toast, navigate]);
@@ -118,6 +132,13 @@ function RxForm({ p }: { p: Patient }) {
     <>
       <Link to={`/patients/${p.id}`} className="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-soft hover:text-ink"><ArrowLeft className="size-4" />{fullName(p)}</Link>
       <PageHeader eyebrow="New prescription" title={fullName(p)} sub={`DOB ${fmtDate(p.dob)} · ${ageFrom(p.dob)} yrs${prev ? ` · last Rx ${fmtDate(prev.issuedAt)}` : " · first prescription"}`} />
+
+      {restored && (
+        <div role="status" className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-tint px-4 py-2.5 text-[14px] text-brand-dark">
+          <span>Your unsaved prescription was kept.</span>
+          <button type="button" onClick={startOver} disabled={reading} className="font-semibold underline-offset-2 hover:underline disabled:opacity-60">Start over</button>
+        </div>
+      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_280px] 2xl:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-6">

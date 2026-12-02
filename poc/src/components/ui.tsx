@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { RxStatus } from "../lib/dates";
+import { trapTab } from "../lib/focus";
 import { fmtAxis, fmtPower } from "../lib/rx";
 import type { Eye } from "../lib/types";
 
@@ -103,18 +104,26 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    ref.current?.querySelector<HTMLElement>("input, select, textarea, button[data-autofocus]")?.focus();
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+  // Focus moves in on open and back to the opener on close.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>("input, select, textarea, button[data-autofocus]")?.focus();
+    return () => opener?.focus();
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center bg-night/40 p-4 pt-[12vh] backdrop-blur-[2px]" onMouseDown={onClose}>
       <div
         ref={ref}
+        tabIndex={-1}
+        onKeyDown={trapTab}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cx("animate-rise w-full rounded-2xl bg-panel shadow-pop", wide ? "max-w-2xl" : "max-w-md")}
+        className={cx("animate-rise w-full rounded-2xl bg-panel shadow-pop outline-none", wide ? "max-w-2xl" : "max-w-md")}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-6 py-4">

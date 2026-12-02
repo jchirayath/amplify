@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { CornerDownLeft, FilePlus2, Home, RotateCcw, Search, User } from "lucide-react";
 import { fmtDate } from "../lib/dates";
+import { trapTab } from "../lib/focus";
 import { fullName, useStore } from "../lib/store";
 import { useToast } from "./Toast";
 import { cx } from "./ui";
@@ -42,12 +43,11 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
     if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(items.length - 1, a + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
     else if (e.key === "Enter") { e.preventDefault(); items[active]?.run(); }
-    else if (e.key === "Escape") onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-night/40 p-4 pt-[14vh] backdrop-blur-[2px] print:hidden" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Search" className="animate-rise w-full max-w-xl overflow-hidden rounded-2xl bg-panel shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
+      <div onKeyDown={(e) => { if (e.key === "Escape") onClose(); else trapTab(e); }} role="dialog" aria-modal="true" aria-label="Search" className="animate-rise w-full max-w-xl overflow-hidden rounded-2xl bg-panel shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-line px-5">
           <Search className="size-5 text-faint" />
           <input
