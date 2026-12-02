@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Check, Copy, Download, FlaskConical, Link2, Printer } from "lucide-react";
 import { ageFrom, fmtDate, rxStatus } from "../lib/dates";
@@ -110,26 +110,27 @@ export default function RxDetail() {
         </div>
       </div>
 
-      <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} email={p.email} onSent={() => { setShareOpen(false); toast(`Secure link sent to ${p.email || "the patient"}`); }} />
+      {/* Mounted per opening, so an edited address never carries over to the next send. */}
+      {shareOpen && <ShareModal onClose={() => setShareOpen(false)} email={p.email} onSent={(to) => { setShareOpen(false); toast(`Secure link sent to ${to}`); }} />}
       <LabModal open={labOpen} onClose={() => setLabOpen(false)} onSent={(lab) => { setLabOpen(false); toast(`Sent to ${lab}`); }} />
     </>
   );
 }
 
-function ShareModal({ open, onClose, email, onSent }: { open: boolean; onClose(): void; email: string; onSent(): void }) {
+function ShareModal({ onClose, email, onSent }: { onClose(): void; email: string; onSent(to: string): void }) {
   const [to, setTo] = useState(email);
   const [copied, setCopied] = useState(false);
-  const link = useMemo(() => `https://rx.amplify.example/s/${Math.random().toString(36).slice(2, 10)}`, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const link = useMemo(() => `https://rx.amplify.example/s/${Math.random().toString(36).slice(2, 10)}`, []);
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); } catch { /* clipboard blocked: the link is still visible */ }
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
   return (
-    <Modal open={open} onClose={onClose} title="Send a secure link">
+    <Modal open onClose={onClose} title="Send a secure link">
       <p className="mb-4 flex items-center gap-2 text-sm text-soft"><DemoTag />Nothing is sent in the demo.</p>
-      <div className="space-y-4">
-        <Field label="Patient email"><input type="email" className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+      <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); onSent(to.trim()); }}>
+        <Field label="Patient email"><input type="email" required className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <Field label="Link" hint="Expires in 7 days. Opens a read-only copy of this prescription.">
           <div className="flex gap-2">
             <input readOnly value={link} className={`${inputCls} font-mono text-[13px]`} onFocus={(e) => e.target.select()} />
@@ -138,9 +139,9 @@ function ShareModal({ open, onClose, email, onSent }: { open: boolean; onClose()
         </Field>
         <div className="flex justify-end gap-2 pt-2">
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" onClick={onSent}>Send link</Button>
+          <Button type="submit" variant="primary">Send link</Button>
         </div>
-      </div>
+      </form>
     </Modal>
   );
 }

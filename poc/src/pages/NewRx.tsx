@@ -93,6 +93,8 @@ function RxForm({ p }: { p: Patient }) {
   };
 
   const save = useCallback(() => {
+    // ⌘+Enter bypasses the disabled Save button: never save a half-filled grid.
+    if (reading) return;
     if (!result.value) {
       setShowAll(true);
       const first = result.checks.find((c) => c.level === "error" && c.field);
@@ -102,7 +104,7 @@ function RxForm({ p }: { p: Patient }) {
     const rx = addRx({ patientId: p.id, ...result.value, notes: draft.notes.trim(), scan });
     toast(`Prescription saved for ${fullName(p)}`);
     navigate(`/rx/${rx.id}`, { replace: true });
-  }, [result, addRx, p, draft.notes, scan, toast, navigate]);
+  }, [reading, result, addRx, p, draft.notes, scan, toast, navigate]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -117,22 +119,23 @@ function RxForm({ p }: { p: Patient }) {
       <Link to={`/patients/${p.id}`} className="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-soft hover:text-ink"><ArrowLeft className="size-4" />{fullName(p)}</Link>
       <PageHeader eyebrow="New prescription" title={fullName(p)} sub={`DOB ${fmtDate(p.dob)} · ${ageFrom(p.dob)} yrs${prev ? ` · last Rx ${fmtDate(prev.issuedAt)}` : " · first prescription"}`} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_280px] 2xl:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-6">
           <Card className="p-5 md:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-bold">Refraction</h2>
               <div className="flex flex-wrap gap-2">
-                {prev && <Button variant="ghost" onClick={useLast}><History className="size-4" />Start from last Rx</Button>}
-                <Button variant="ghost" onClick={copyOdToOs}><Copy className="size-4" />Copy OD to OS</Button>
+                {prev && <Button variant="ghost" onClick={useLast} disabled={reading}><History className="size-4" />Start from last Rx</Button>}
+                <Button variant="ghost" onClick={copyOdToOs} disabled={reading}><Copy className="size-4" />Copy OD to OS</Button>
               </div>
             </div>
 
-            <div className="-mx-1 overflow-x-auto px-1 pb-1">
-              <div className="grid min-w-[640px] grid-cols-[96px_repeat(6,minmax(0,1fr))] gap-x-2.5 gap-y-1">
-                <div />
+            {/* One row per eye when the card is wide enough; otherwise each eye is a 3 × 2 block with its own labels. */}
+            <div className="@container">
+              <div className="grid grid-cols-3 gap-x-2 gap-y-2 @min-[600px]:grid-cols-[60px_repeat(6,minmax(0,1fr))] @min-[600px]:gap-x-1.5 @min-[600px]:gap-y-1">
+                <div className="hidden @min-[600px]:block" />
                 {COLS.map((c) => (
-                  <div key={c.key} className="pb-1 text-right">
+                  <div key={c.key} className="hidden pb-1 text-right @min-[600px]:block">
                     <p className="text-[12px] font-bold tracking-wider text-ink">{c.label}</p>
                     <p className="text-[11px] text-faint">{c.hint}</p>
                   </div>
@@ -144,7 +147,7 @@ function RxForm({ p }: { p: Patient }) {
                   const last = prev?.[side];
                   return (
                     <div key={side} className="contents">
-                      <div className="flex flex-col justify-start pt-2.5">
+                      <div className={cx("col-span-3 flex items-baseline gap-2 @min-[600px]:col-span-1 @min-[600px]:flex-col @min-[600px]:items-start @min-[600px]:gap-0 @min-[600px]:pt-2.5", side === "os" && "mt-3 @min-[600px]:mt-0")}>
                         <p className="font-bold">{side.toUpperCase()}</p>
                         <p className="text-[12px] text-soft">{side === "od" ? "Right eye" : "Left eye"}</p>
                       </div>
@@ -154,6 +157,7 @@ function RxForm({ p }: { p: Patient }) {
                         if (c.key === "base") {
                           return (
                             <div key={k}>
+                              <CellLabel>{c.label}</CellLabel>
                               <select
                                 id={id}
                                 aria-label={`${side.toUpperCase()} prism base`}
@@ -177,20 +181,22 @@ function RxForm({ p }: { p: Patient }) {
                           prism: last.prism ? last.prism.toFixed(2) : "–", add: fmtPower(last.add), base: "",
                         } as const)[c.key];
                         return (
-                          <PowerInput
-                            key={k}
-                            id={id}
-                            kind={kind}
-                            label={`${side.toUpperCase()} ${c.label}`}
-                            value={d[c.key]}
-                            onChange={(v) => setEye(side, c.key, v)}
-                            onBlur={() => touch(k)}
-                            error={visibleError(k)}
-                            disabled={(c.key === "axis" && cylZero) || false}
-                            placeholder={c.key === "sph" ? "0.00" : c.key === "cyl" ? "DS" : c.key === "axis" ? "°" : "–"}
-                            ghost={ghost}
-                            flash={flash.has(k)}
-                          />
+                          <div key={k} className="min-w-0">
+                            <CellLabel>{c.label}</CellLabel>
+                            <PowerInput
+                              id={id}
+                              kind={kind}
+                              label={`${side.toUpperCase()} ${c.label}`}
+                              value={d[c.key]}
+                              onChange={(v) => setEye(side, c.key, v)}
+                              onBlur={() => touch(k)}
+                              error={visibleError(k)}
+                              disabled={(c.key === "axis" && cylZero) || false}
+                              placeholder={c.key === "sph" ? "0.00" : c.key === "cyl" ? "DS" : c.key === "axis" ? "°" : "–"}
+                              ghost={ghost}
+                              flash={flash.has(k)}
+                            />
+                          </div>
                         );
                       })}
                     </div>
@@ -250,6 +256,11 @@ function RxForm({ p }: { p: Patient }) {
       </div>
     </>
   );
+}
+
+/** Column label repeated above each field in the stacked layout. Inputs carry their own aria-label. */
+function CellLabel({ children }: { children: string }) {
+  return <p aria-hidden="true" className="mb-1 text-right text-[12px] font-bold tracking-wider text-ink @min-[600px]:hidden">{children}</p>;
 }
 
 const emptyDraftEye: EyeDraft = { sph: "", cyl: "", axis: "", prism: "", base: "", add: "" };

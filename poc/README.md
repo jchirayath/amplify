@@ -120,6 +120,6 @@ links, and lab/practice-system integrations.
 
 ## Known limits
 
-- On phones, the six-column entry grid scrolls sideways inside its card. Present on a
-  laptop or tablet.
+- On tablets and phones, the entry grid stacks each eye into two rows of three. A laptop
+  (1280 px or wider) shows the full one-row-per-eye grid.
 - Data is per browser. A different browser or a private window starts from the sample set.
